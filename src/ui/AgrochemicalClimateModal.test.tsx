@@ -112,3 +112,24 @@ it('keeps history collapsed until requested and preserves filters when reopened'
   expect(screen.getByText('Operador de prueba')).toBeTruthy();
   expect(rpc).toHaveBeenCalledTimes(1);
 });
+
+it('connects consecutive shifts across long intervals but leaves missing shifts blank in both charts', async () => {
+  const sample = (date: string, period: string, hour: string) => ({
+    ...reading, id: date + period, reading_date: date, period, measured_at: date + 'T' + hour + ':00-05:00',
+  });
+  rpc.mockResolvedValue({ data: { ...dashboard, readings: [
+    sample('2026-12-10', 'PM', '15:04'),
+    sample('2026-12-11', 'AM', '11:09'),
+    sample('2026-12-11', 'PM', '23:00'),
+    sample('2026-12-12', 'PM', '12:05'),
+  ] }, error: null });
+  render(<AgrochemicalClimateModal onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Fecha del periodo'), {target: {value:'2026-12-10'}});
+  const charts = await screen.findAllByRole('img', {name:/4 mediciones. Valores exactos/});
+  expect(charts).toHaveLength(2);
+  for (const chart of charts) {
+    const points = Array.from(chart.querySelectorAll('circle'));
+    expect(points).toHaveLength(4);
+    expect(points.map(point => !!point.parentElement?.querySelector('line'))).toEqual([false,true,true,false]);
+  }
+});

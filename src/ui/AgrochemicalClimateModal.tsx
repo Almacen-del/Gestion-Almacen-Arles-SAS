@@ -21,6 +21,12 @@ function ParameterConditions({ criteria, value, metric, code = '' }: { criteria:
 function ProductConditions({ criteria, t, h, code = '' }: { criteria: ClimateCriteria; t: number; h: number; code?: string }) {
   return <div className="climate-separated"><ParameterConditions criteria={criteria} value={t} metric="temperature" code={code} /><ParameterConditions criteria={criteria} value={h} metric="humidity" code={code} /></div>;
 }
+// Las fechas de lectura son días de Colombia. Cada día tiene dos turnos.
+function shiftIndex(reading: ClimateReading) {
+  const day = Date.parse(reading.reading_date + 'T00:00:00Z') / 86400000;
+  return day * 2 + (reading.period === 'PM' ? 1 : 0);
+}
+
 function ClimateChart({ readings, metric, rule, criteria, from, to }: { readings: ClimateReading[]; metric: 'temperature_c' | 'humidity_percent'; rule?: ClimateRule; criteria?: ClimateCriteria; from: string; to: string }) {
   const temperature = metric === 'temperature_c';
   const title = temperature ? 'Temperatura (°C)' : 'Humedad relativa (%)';
@@ -47,7 +53,7 @@ function ClimateChart({ readings, metric, rule, criteria, from, to }: { readings
     <svg viewBox="0 0 660 205" role="img" aria-label={`${title}: ${readings.length} mediciones. Valores exactos en el historial.`}>
       {[0, .25, .5, .75, 1].map(f => <g key={f}><line x1="48" x2="610" y1={y(low + f * (high - low))} y2={y(low + f * (high - low))} stroke="#dce5de" /><text x="40" y={y(low + f * (high - low)) + 4} textAnchor="end">{number(low + f * (high - low))}</text></g>)}
       {limits.map(l => <g key={l.label}><line x1="48" x2="610" y1={y(l.value)} y2={y(l.value)} stroke="#a45c00" strokeDasharray="5 4" /><text x="605" y={y(l.value) - 5} textAnchor="end">{l.label}</text></g>)}
-      {readings.map((r, i) => <g key={r.id}>{i > 0 && new Date(r.measured_at).getTime() - new Date(readings[i - 1].measured_at).getTime() <= 18 * 3600000 && <line x1={x(readings[i - 1])} y1={y(Number(readings[i - 1][metric]))} x2={x(r)} y2={y(Number(r[metric]))} stroke={temperature ? '#157f55' : '#2874a6'} strokeWidth="2" />}
+      {readings.map((r, i) => <g key={r.id}>{i > 0 && shiftIndex(r) === shiftIndex(readings[i - 1]) + 1 && <line x1={x(readings[i - 1])} y1={y(Number(readings[i - 1][metric]))} x2={x(r)} y2={y(Number(r[metric]))} stroke={temperature ? '#157f55' : '#2874a6'} strokeWidth="2" />}
         <circle cx={x(r)} cy={y(Number(r[metric]))} r="4" fill={temperature ? '#157f55' : '#2874a6'}><title>{time(r.measured_at)} · {r.period}: {number(r[metric])} {temperature ? '°C' : '%'}</title></circle></g>)}
       {Array.from({ length: from === to ? 5 : Math.round((end - start) / 86400000) }, (_, i) => {
         const instant = from === to ? start + i * 6 * 3600000 : start + (i + .5) * 86400000;
@@ -114,7 +120,7 @@ export default function AgrochemicalClimateModal({ onClose }: { onClose: () => v
     finally { setExporting(false); }
   }
   const criteria = dashboard?.criteria.find(c => c.version === dashboard.current_version);
-  const readings = (dashboard?.readings ?? []).filter(r => r.reading_date >= range.from && r.reading_date <= range.to);
+  const readings = (dashboard?.readings ?? []).filter(r => r.reading_date >= range.from && r.reading_date <= range.to).sort((a, b) => shiftIndex(a) - shiftIndex(b));
   const invalidHistoryRange = !!historyFrom && !!historyTo && historyFrom > historyTo;
   const historyReadings = invalidHistoryRange ? [] : readings.filter(r => (!historyFrom || r.reading_date >= historyFrom) && (!historyTo || r.reading_date <= historyTo));
   useEffect(() => { setHistoryFrom(''); setHistoryTo(''); }, [range.from, range.to]);

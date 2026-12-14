@@ -67,3 +67,73 @@
 .climate-history-measures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:10px 0; }
 .climate-history-list small { display:block; margin-top:4px; color:#496555; }
 @media (max-width:560px) { .climate-history-heading { align-items:flex-start; flex-direction:column; } .climate-history-measures { grid-template-columns:1fr; } }
+
+.agro-expiration-modal.climate-modal {
+  width:min(1680px,96vw); max-width:none; max-height:95dvh; background:#f3f6f5;
+  border-radius:16px; font-variant-numeric:tabular-nums;
+}
+.climate-modal .evidence-header {display:flex;align-items:center;gap:12px;padding:14px 22px;background:white;flex-wrap:wrap}
+.climate-modal .evidence-header h2 {margin:3px 0 0;font-size:20px}
+.climate-modal .evidence-header .eyebrow {margin:0}
+.climate-modal .climate-actions {display:flex;gap:8px;margin-left:auto}
+.climate-modal .climate-actions button,.climate-toolbar button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;
+  height:38px;background:white;border:1px solid #cadbd2;color:#185c3d;border-radius:8px;font-family:inherit;font-weight:600;cursor:pointer;font-size:13px;
+}
+.climate-modal .climate-actions .climate-download {background:#086448;color:white;border-color:#086448}
+.climate-modal button:hover:not(:disabled){filter:brightness(.95)}
+.climate-modal .climate-body {display:block;padding:16px 22px;overflow:auto}
+.climate-dashboard {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.climate-dashboard > p,.climate-dashboard h3,.climate-dashboard .climate-separated,.climate-dashboard .climate-fields,.climate-dashboard .climate-product-history {margin:0}
+.climate-dashboard h3 {font-size:15px;line-height:1.4}
+.climate-dashboard .climate-toolbar {grid-template-columns:1fr 1.3fr 2.4fr auto}
+.climate-toolbar label,.climate-kpis span {font-size:12px;color:#496359;min-width:0;font-weight:600}
+.climate-toolbar select,.climate-toolbar input {height:38px;padding:0 10px;font-size:14px}
+.climate-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.climate-kpis>div,.climate-dashboard .climate-chart,.climate-detail,.climate-method,.climate-history {
+  background:white;border:1px solid #dce6e1;border-radius:12px;padding:14px 16px;min-width:0;
+}
+.climate-kpis>div {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 12px}
+.climate-kpis svg {grid-row:1/4;background:#e4f5ed;color:#08764e;padding:10px;width:40px;height:40px;box-sizing:border-box;border-radius:12px}
+.climate-kpis>div:nth-child(2) svg {color:#166fa1;background:#e6f3ff}
+.climate-kpis>div:nth-child(n+3) svg {color:#536879;background:#eff3f7}
+.climate-kpis strong {font-size:clamp(20px,1.6vw,28px);letter-spacing:-.6px;line-height:1.25}
+.climate-kpis small,.climate-caption,.climate-chart small {font-size:12px;color:#526b60}
+.climate-caption {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.climate-dashboard .climate-separated {gap:12px}
+.climate-dashboard .climate-chart svg {max-height:205px}
+.climate-chart>small {display:block;border-top:1px solid #e6efeb;padding-top:9px;text-align:center}
+.climate-dashboard .climate-legend {margin:10px 0;gap:6px 12px}
+.climate-dashboard .climate-bars {max-height:136px;margin:0}
+.climate-method summary,.climate-detail>summary {font-size:14px;cursor:pointer;font-weight:600}
+.climate-detail>section,.climate-history .climate-fields {margin-top:14px}
+.climate-detail .climate-product summary {flex-direction:row;align-items:center;flex-wrap:wrap}
+.climate-dashboard .climate-history-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));max-height:350px}
+.climate-dashboard .climate-history-list li {background:#fafcfb}
+@media(min-width:1350px){
+  .climate-dashboard {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+  .climate-dashboard>* {grid-column:1/-1}
+  .climate-dashboard .climate-charts {grid-column:1;grid-template-columns:1fr;grid-auto-rows:1fr}
+  .climate-dashboard .climate-comparison {grid-column:2;grid-template-columns:1fr;grid-template-rows:repeat(2,1fr)}
+  .climate-dashboard .climate-bars {max-height:162px}
+  .climate-dashboard .climate-charts:has(+ .climate-comparison:empty),.climate-dashboard .climate-charts:not(:has(+ .climate-comparison)) {grid-column:1/-1;grid-template-columns:1fr 1fr}
+  .climate-comparison:empty {display:none}
+}
+@media(max-width:960px){
+  .climate-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .climate-dashboard .climate-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .climate-modal .climate-body,.climate-modal .evidence-header {padding:12px}
+}
+@media(max-width:750px){
+  .climate-modal .climate-actions {order:3;width:100%;margin:0}
+  .climate-modal .climate-actions button {flex:1;height:auto;min-height:38px;padding:6px;font-size:12px}
+  .climate-modal .evidence-header h2 {font-size:16px}
+  .climate-modal .icon-button {margin-left:auto}
+  .climate-kpis>div {display:flex;flex-direction:column;align-items:start;padding:10px}
+  .climate-kpis svg {display:none}
+  .climate-kpis strong {font-size:18px}
+  .climate-dashboard,.climate-kpis {gap:8px}
+  .climate-dashboard .climate-chart {padding:10px}
+  .climate-toolbar button {padding:4px;font-size:12px}
+  .climate-chart text {font-size:15px}
+}

@@ -28,6 +28,7 @@ it('shows independent temperature and humidity results without web capture contr
   await screen.findByText('Operador de prueba');
   expect(screen.queryByText('Nueva medición')).toBeNull();
   expect(screen.queryByText('Guardar medición')).toBeNull();
+  fireEvent.click(screen.getByText('Detalle por producto'));
   const temperature = screen.getByRole('region', { name: 'Evaluación de temperatura' });
   const humidity = screen.getByRole('region', { name: 'Evaluación de humedad' });
   expect(within(temperature).getAllByText('Dentro de límites de la ficha')).toHaveLength(2);

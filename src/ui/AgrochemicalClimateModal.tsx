@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { webSupabaseClient } from '../backend/supabase/runtime';
 import { climateLabels, climateRange, colombiaDateTime, criteriaForReading, evaluateClimateParameter, type ClimateMetric, type ClimateCriteria, type ClimateDashboard, type ClimateReading, type ClimateRule } from '../backend/supabase/climate';
-import { X, Thermometer } from 'lucide-react';
+import { X, Thermometer, Droplets, History, Download, RefreshCw, CalendarDays, ClipboardList } from 'lucide-react';
 import './agrochemicalClimate.css';
 
 const number = (v: number) => Number(v).toLocaleString('es-CO', { maximumFractionDigits: 2 });
@@ -61,7 +61,7 @@ function ClimateChart({ readings, metric, rule, criteria, from, to }: { readings
 function ProductHistoryChart({ readings, dashboard, code, metric }: { readings: ClimateReading[]; dashboard: ClimateDashboard; code: string; metric: ClimateMetric }) {
   if (!readings.length) return null;
   const colors = { outside: '#c74438', within: '#26864c', reference: '#4b85ac', unknown: '#c29432' };
-  return <section className="climate-chart climate-product-history"><h3>{metric === 'temperature' ? 'Evaluación de temperatura' : 'Evaluación de humedad'} · {code || 'Todos los productos'}</h3><div className="climate-legend">{Object.entries(colors).map(([status, color]) => <span key={status}><i style={{ background: color }} />{climateLabels[status as keyof typeof climateLabels]}</span>)}</div>
+  return <section className="climate-chart climate-product-history"><h3>{metric === 'temperature' ? 'Evaluación de temperatura' : 'Evaluación de humedad'}</h3><div className="climate-legend">{Object.entries(colors).map(([status, color]) => <span key={status}><i style={{ background: color }} />{climateLabels[status as keyof typeof climateLabels]}</span>)}</div>
     <div className="climate-bars">{readings.map(r => {
       const c = criteriaForReading(r, dashboard);
       const states = c?.rules.filter(item => !code || item.code === code).map(item => evaluateClimateParameter(item, Number(metric === 'temperature' ? r.temperature_c : r.humidity_percent), c.reference, metric).status) ?? [];
@@ -69,7 +69,7 @@ function ProductHistoryChart({ readings, dashboard, code, metric }: { readings: 
         {Object.entries(colors).map(([status, color]) => { const n = states.filter(s => s === status).length; return n > 0 ? <span key={status} style={{ width: `${100 * n / states.length}%`, background: color }} title={`${n} ${climateLabels[status as keyof typeof climateLabels]}`}>{n}</span> : null; })}
         {!states.length && <span>Sin criterio histórico</span>}
       </div></div>;
-    })}</div><small>Cada barra representa una lectura real; no se asigna estado a las horas sin medición.</small></section>;
+    })}</div></section>;
 }
 
 export default function AgrochemicalClimateModal({ onClose }: { onClose: () => void }) {
@@ -119,31 +119,33 @@ export default function AgrochemicalClimateModal({ onClose }: { onClose: () => v
   const historyReadings = invalidHistoryRange ? [] : readings.filter(r => (!historyFrom || r.reading_date >= historyFrom) && (!historyTo || r.reading_date <= historyTo));
   useEffect(() => { setHistoryFrom(''); setHistoryTo(''); }, [range.from, range.to]);
   const rule = criteria?.rules.find(r => r.code === code);
-  const shown = selected ?? readings.at(-1);
+  const latest = readings.at(-1);
+  const shown = selected ?? latest;
+  const dateLabel = (date: string) => date.split('-').reverse().join('/');
+  const summary = [
+    { icon: Thermometer, label: 'Temperatura', value: latest ? number(latest.temperature_c) + ' °C' : '—', note: 'Última lectura' },
+    { icon: Droplets, label: 'Humedad relativa', value: latest ? number(latest.humidity_percent) + ' %' : '—', note: 'Última lectura' },
+    { icon: ClipboardList, label: 'Mediciones', value: dashboard ? readings.length : '—', note: readings.filter(r => r.period === 'AM').length + ' AM · ' + readings.filter(r => r.period === 'PM').length + ' PM' },
+    { icon: CalendarDays, label: 'Última medición', value: latest ? dateLabel(latest.reading_date) : '—', note: latest ? new Date(latest.measured_at).toLocaleTimeString('es-CO', {timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit'}) + ' · Colombia' : 'Sin lectura' },
+  ];
   const shownCriteria = shown && dashboard ? criteriaForReading(shown, dashboard) : undefined;
   return <div className="modal-backdrop"><section ref={dialog} tabIndex={-1} className="agro-expiration-modal climate-modal" role="dialog" aria-modal="true" aria-labelledby="climate-title" onKeyDown={event => {
     if (event.key === 'Escape') onClose();
     if (event.key === 'Tab') { const controls = dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), summary, a[href]'); if (!controls?.length) return; const first = controls[0], last = controls[controls.length - 1]; if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } }
   }}>
-    <header className="evidence-header"><div><p className="eyebrow">Agroquímicos · Bodega Azul</p><h2 id="climate-title"><Thermometer size={22} /> Temperatura y humedad</h2><small>Mediciones desde el celular · Evaluaciones independientes · Hora de Colombia</small></div><button type="button" className="icon-button" aria-label="Cerrar" onClick={onClose}><X size={18} /></button></header>
+    <header className="evidence-header"><div><p className="eyebrow">Agroquímicos · Bodega Azul</p><h2 id="climate-title"><Thermometer size={22} /> Temperatura y humedad</h2></div>
+      <div className="climate-actions">
+      <button type="button" aria-expanded={showHistory} aria-controls="climate-measurement-history" onClick={() => setShowHistory(value => !value)}><History size={16}/>{showHistory ? 'Ocultar historial' : 'Ver historial'}</button>
+        <button className="climate-download" title={`Excel MP-F-010 · Todas las lecturas de ${anchor.slice(0,7)}`} type="button" disabled={exporting || loading || !dashboard} onClick={() => void exportMonth()}><Download size={16}/>{exporting ? 'Exportando…' : 'Exportar historial mensual'}</button>
+      </div><button type="button" className="icon-button" aria-label="Cerrar" onClick={onClose}><X size={18} /></button></header>
     <div className="agro-expiration-body climate-body">
       {error && <p role="alert" className="climate-error">{error}</p>}
-      {criteria && <details className="climate-method"><summary>Criterios de evaluación · {criteria.rules.length} productos del PDF</summary><p>La lectura ambiental de Bodega Azul se compara con cada ficha del catálogo suministrado. No demuestra daño ni certifica la calidad del producto; tampoco representa mediciones individuales de cada envase.</p>
-        {criteria.reference ? <><p><b>Referencia preventiva interna:</b> {criteria.reference.t_min}–{criteria.reference.t_max} °C y humedad menor al {criteria.reference.h_max} %. Solo completa parámetros sin límite numérico confirmado. Los límites de la ficha tienen prioridad.</p><p>{criteria.reference.note}</p>{criteria.reference.sources.map(s => <p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}</> : <p>Donde no existe límite numérico confirmado se muestra «Criterio incompleto».</p>}
-        <p>Se conservan las advertencias de formulación. Los gráficos no rellenan lecturas faltantes. Una medición por mañana y por tarde.</p></details>}
-      <section><h3>Gráficos e historial</h3><div className="climate-fields">
+      <section className="climate-dashboard"><div className="climate-fields climate-toolbar">
         <label>Periodo<select value={mode} onChange={e => setMode(e.target.value as 'day' | 'week' | 'month')}><option value="day">Día</option><option value="week">Semana</option><option value="month">Mes</option></select></label>
         <label>Fecha del periodo<input type="date" value={anchor} onChange={e => { if (e.target.value) setAnchor(e.target.value); }} /></label>
         <label>Producto<select value={code} onChange={e => setCode(e.target.value)}><option value="">Todos los productos</option>{criteria?.rules.map(r => <option key={r.code} value={r.code}>{r.code} · {r.name}</option>)}</select></label>
-        <button type="button" disabled={loading} onClick={() => setRefreshKey(v => v + 1)}>Actualizar registros</button>
-      </div><p>{range.from} a {range.to} · {readings.length} mediciones. {code ? 'Límites actuales del producto seleccionado.' : 'La temperatura y humedad de la bodega son comunes a todos los productos. Las líneas discontinuas muestran la referencia preventiva interna; cada producto se evalúa con su ficha cuando tiene límites definidos.'}</p>
-      <div className="climate-export"><button type="button" disabled={exporting || loading || !dashboard} onClick={() => void exportMonth()}>{exporting ? 'Exportando…' : 'Exportar historial mensual'}</button><small>Excel MP-F-010 · Mes completo: {anchor.slice(0, 7)} · Todas las lecturas de Bodega Azul</small></div>
-      {exportMessage && <p role="status">{exportMessage}</p>}
-      {loading && <p role="status">Consultando mediciones…</p>}
-      <div className="climate-charts"><ClimateChart readings={readings} metric="temperature_c" rule={rule} criteria={criteria} {...range} /><ClimateChart readings={readings} metric="humidity_percent" rule={rule} criteria={criteria} {...range} /></div>
-      {dashboard && <div className="climate-separated"><ProductHistoryChart readings={readings} dashboard={dashboard} code={code} metric="temperature" /><ProductHistoryChart readings={readings} dashboard={dashboard} code={code} metric="humidity" /></div>}
-      {!loading && !readings.length && <p>No hay mediciones registradas en este periodo.</p>}
-      <button type="button" aria-expanded={showHistory} aria-controls="climate-measurement-history" onClick={() => setShowHistory(value => !value)}>{showHistory ? 'Ocultar historial' : 'Ver historial'}</button>
+        <button type="button" disabled={loading} onClick={() => setRefreshKey(v => v + 1)}><RefreshCw size={15}/>Actualizar registros</button>
+      </div>
       <div id="climate-measurement-history" hidden={!showHistory}>
       <section className="climate-history" aria-label="Historial de mediciones">
         <h3>Historial de mediciones</h3>
@@ -163,7 +165,7 @@ export default function AgrochemicalClimateModal({ onClose }: { onClose: () => v
               return code ? values[0] ? climateLabels[values[0].status] : 'Sin criterio histórico' : `${values.filter(a => a.status === 'outside').length} / ${values.length} fuera de criterio`;
             };
             return <li key={r.id}>
-              <div className="climate-history-heading"><strong>{time(r.measured_at)} · {r.period}</strong><button type="button" onClick={() => setSelected(r)}>Ver productos</button></div>
+              <div className="climate-history-heading"><strong>{time(r.measured_at)} · {r.period}</strong><button type="button" onClick={() => { setSelected(r); requestAnimationFrame(() => { const detail = dialog.current?.querySelector<HTMLDetailsElement>('.climate-detail'); if (detail) { detail.open = true; detail.scrollIntoView({block:'start'}); } }); }}>Ver productos</button></div>
               <div className="climate-history-measures"><div><b>Temperatura: {number(r.temperature_c)} °C</b><small>{statusText('temperature')}</small></div><div><b>Humedad: {number(r.humidity_percent)} %</b><small>{statusText('humidity')}</small></div></div>
               <span>{r.responsible_name}</span>{r.notes && <small>{r.notes}</small>}{!r.criteria_version && <small>Evaluación retrospectiva</small>}
             </li>;
@@ -171,7 +173,23 @@ export default function AgrochemicalClimateModal({ onClose }: { onClose: () => v
         </ul>
       </section>
       </div>
-      {shown && shownCriteria && <section><h3>{selected ? 'Medición seleccionada' : 'Última medición del periodo'} · {time(shown.measured_at)}</h3><p>{number(shown.temperature_c)} °C · {number(shown.humidity_percent)} % · {shown.criteria_version ? 'Evaluación con los criterios conservados al registrar.' : 'Evaluación retrospectiva con los criterios actuales.'}</p><ProductConditions criteria={shownCriteria} t={Number(shown.temperature_c)} h={Number(shown.humidity_percent)} code={code} /></section>}
+      <div className="climate-kpis">
+        {summary.map(({icon: Icon,label,value,note}) => <div key={label}>
+          <Icon size={20} aria-hidden="true"/><span>{label}</span><strong>{value}</strong><small>{note}</small>
+        </div>)}
+      </div>
+      <div className="climate-caption"><strong>{dateLabel(range.from)}{range.from !== range.to && ' – ' + dateLabel(range.to)}</strong>
+        <span>Líneas discontinuas · {code ? 'Límites del producto o referencia interna' : 'Referencia preventiva interna'}</span>
+      </div>
+      {exportMessage && <p role="status">{exportMessage}</p>}
+      {loading && <p role="status">Consultando mediciones…</p>}
+      <div className="climate-charts"><ClimateChart readings={readings} metric="temperature_c" rule={rule} criteria={criteria} {...range} /><ClimateChart readings={readings} metric="humidity_percent" rule={rule} criteria={criteria} {...range} /></div>
+      {dashboard && <div className="climate-separated climate-comparison"><ProductHistoryChart readings={readings} dashboard={dashboard} code={code} metric="temperature" /><ProductHistoryChart readings={readings} dashboard={dashboard} code={code} metric="humidity" /></div>}
+      {!loading && !readings.length && <p>No hay mediciones registradas en este periodo.</p>}
+      {criteria && <details className="climate-method"><summary>Criterios de evaluación · {criteria.rules.length} productos del PDF</summary><p>La lectura ambiental de Bodega Azul se compara con cada ficha del catálogo suministrado. No demuestra daño ni certifica la calidad del producto; tampoco representa mediciones individuales de cada envase.</p>
+        {criteria.reference ? <><p><b>Referencia preventiva interna:</b> {criteria.reference.t_min}–{criteria.reference.t_max} °C y humedad menor al {criteria.reference.h_max} %. Solo completa parámetros sin límite numérico confirmado. Los límites de la ficha tienen prioridad.</p><p>{criteria.reference.note}</p>{criteria.reference.sources.map(s => <p key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></p>)}</> : <p>Donde no existe límite numérico confirmado se muestra «Criterio incompleto».</p>}
+        <p>Se conservan las advertencias de formulación. Cada barra representa una lectura. Los gráficos no rellenan lecturas faltantes. Una medición por mañana y por tarde.</p></details>}
+      {shown && shownCriteria && <details className="climate-detail" open={!!selected || !!code}><summary>Detalle por producto</summary><section><h3>{selected ? 'Medición seleccionada' : 'Última medición del periodo'} · {time(shown.measured_at)}</h3><p>{number(shown.temperature_c)} °C · {number(shown.humidity_percent)} % · {shown.criteria_version ? 'Evaluación con los criterios conservados al registrar.' : 'Evaluación retrospectiva con los criterios actuales.'}</p><ProductConditions criteria={shownCriteria} t={Number(shown.temperature_c)} h={Number(shown.humidity_percent)} code={code} /></section></details>}
       </section>
     </div>
   </section></div>;
